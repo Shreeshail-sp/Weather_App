@@ -4,7 +4,7 @@
 
 // ===== Configuration =====
 const CONFIG = {
-    API_KEY: 'YOUR_API_KEY_HERE', // Replace with your OpenWeatherMap API key
+    API_KEY: '4c9d43b951a20cf1832a35dcaa7626cf', // Replace with your OpenWeatherMap API key
     BASE_URL: 'https://api.openweathermap.org/data/2.5',
     ICON_URL: 'https://openweathermap.org/img/wn',
     STORAGE_KEYS: {
@@ -594,12 +594,52 @@ function init() {
     initEventListeners();
     renderFavorites();
 
-    // Load weather: try last city, then geolocation, then default
+    // Load weather: try last city, then geolocation, then default city
     const lastCity = localStorage.getItem(CONFIG.STORAGE_KEYS.LAST_CITY);
     if (lastCity) {
         loadWeather(lastCity);
     } else {
-        getLocation();
+        // Try geolocation first, but with a timeout fallback to a default city
+        // (geolocation is blocked on file:// URLs)
+        const DEFAULT_CITY = 'New Delhi';
+        let geoResolved = false;
+
+        if (navigator.geolocation) {
+            // Show loading but don't set isLoading flag (loadWeather will handle it)
+            dom.loadingSection.classList.remove('hidden');
+            dom.weatherContent.classList.add('hidden');
+            dom.errorSection.classList.add('hidden');
+
+            const geoTimeout = setTimeout(() => {
+                if (!geoResolved) {
+                    geoResolved = true;
+                    state.isLoading = false;
+                    loadWeather(DEFAULT_CITY);
+                }
+            }, 3000);
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    if (!geoResolved) {
+                        geoResolved = true;
+                        clearTimeout(geoTimeout);
+                        state.isLoading = false;
+                        loadWeatherByCoords(position.coords.latitude, position.coords.longitude);
+                    }
+                },
+                () => {
+                    if (!geoResolved) {
+                        geoResolved = true;
+                        clearTimeout(geoTimeout);
+                        state.isLoading = false;
+                        loadWeather(DEFAULT_CITY);
+                    }
+                },
+                { timeout: 3000 }
+            );
+        } else {
+            loadWeather(DEFAULT_CITY);
+        }
     }
 }
 
